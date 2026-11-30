@@ -21,6 +21,7 @@
       <button id="prev" aria-label="Poprzedni miesiąc">‹</button>
       <button id="today">Dziś</button>
       <button id="next" aria-label="Następny miesiąc">›</button>
+      <button id="openStats">Licznik</button>
       <button id="openRules">Zasady</button>
       <button id="openSettings" aria-label="Ustawienia">⚙</button>
     </nav>
@@ -56,6 +57,30 @@
         </label>
         <button class="primary">Dodaj wpis</button>
       </form>
+    </div>
+  </dialog>
+
+  <dialog id="week" aria-labelledby="wTitle">
+    <div class="sheet">
+      <form method="dialog" class="x"><button aria-label="Zamknij">×</button></form>
+      <h2 id="wTitle"></h2>
+      <p id="wInfo" class="info"></p>
+      <p id="wText"></p>
+      <p id="wError" class="error" role="alert"></p>
+      <button type="button" id="wFlip" class="primary"></button>
+    </div>
+  </dialog>
+
+  <dialog id="stats" aria-labelledby="stTitle">
+    <div class="sheet">
+      <form method="dialog" class="x"><button aria-label="Zamknij">×</button></form>
+      <h2 id="stTitle">Licznik</h2>
+      <label class="year">Rok <select id="stYear"></select></label>
+      <table class="stats">
+        <thead><tr><td></td><th scope="col" class="p0">Mati</th><th scope="col" class="p1">Pioter</th></tr></thead>
+        <tbody id="stBody"></tbody>
+      </table>
+      <p id="stHint" class="hint"></p>
     </div>
   </dialog>
 

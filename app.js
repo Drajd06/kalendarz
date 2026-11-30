@@ -1,4 +1,4 @@
-import { PEOPLE, key, parse, addDays, mondayOf, holidays, eventsOn, weekDriver, driverOn } from './logic.js';
+import { PEOPLE, other, key, parse, addDays, mondayOf, holidays, isWorkday, eventsOn, weekDriver, isFlipped, driverOn, START, yearStats } from './logic.js';
 import { DATA_REPO, AUTH_REPO, encrypt, decrypt } from './auth.js';
 
 const contents = (repo, file) => `https://api.github.com/repos/${repo}/contents/${file}`;
@@ -26,7 +26,6 @@ const chipText = e => TYPES[e.type].chip.replace('{w}', e.who);
 const chipHtml = (e, extra = '') =>
   `<span class="chip t-${e.type}">${esc(chipText(e))}${e.note ? `<small>${esc(e.note)}</small>` : ''}${extra}</span>`;
 const shortDate = k => parse(k).toLocaleDateString('pl', { day: 'numeric', month: 'numeric' });
-const isWorkday = d => d.getDay() !== 0 && d.getDay() !== 6 && !holidays(d.getFullYear())[key(d)];
 
 const toB64 = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''));
 const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
@@ -126,6 +125,7 @@ function renderToday() {
   card.hidden = false;
 }
 
+const weekRange = m => `${shortDate(m)} – ${shortDate(key(addDays(parse(m), 4)))}`;
 const monthName = d => d.toLocaleDateString('pl', { month: 'long', year: 'numeric' });
 
 function monthHtml(first, todayKey) {
@@ -136,8 +136,9 @@ function monthHtml(first, todayKey) {
     <div class="wdays" aria-hidden="true"><span></span>${WD.map(d => `<span>${d}</span>`).join('')}</div>`;
   for (; mon <= last; mon = addDays(mon, 7)) {
     const w = weekDriver(state, mon);
-    html += `<div class="week"><div class="lane p${pi(w)}"><small>jeździ</small>${w}
-      <span class="range">${shortDate(key(mon))} – ${shortDate(key(addDays(mon, 4)))}</span></div>`;
+    const flip = isFlipped(state, mon) ? '<span class="flip" title="Od tego tygodnia kolejka odwrócona">↻</span>' : '';
+    html += `<div class="week"><button class="lane p${pi(w)}" data-w="${key(mon)}"><small>jeździ</small>${w}${flip}
+      <span class="range">${weekRange(key(mon))}</span></button>`;
     for (let i = 0; i < 5; i++) html += dayCell(addDays(mon, i), m, todayKey);
     html += '</div>';
   }
@@ -227,7 +228,11 @@ function openDay(k) {
   dayDlg.showModal();
 }
 
-$('#cal').addEventListener('click', e => { const b = e.target.closest('.day'); if (b) openDay(b.dataset.k); });
+$('#cal').addEventListener('click', e => {
+  const b = e.target.closest('.day, .lane');
+  if (b?.dataset.k) openDay(b.dataset.k);
+  else if (b) openWeek(b.dataset.w);
+});
 $('#todayCard').addEventListener('click', e => openDay(e.currentTarget.dataset.k));
 
 addForm.addEventListener('change', e => { if (e.target.name === 'type') updateType(); });
@@ -269,10 +274,65 @@ $('#logout').addEventListener('click', () => { sessionStorage.removeItem(SESSION
 setForm.addEventListener('submit', async e => {
   e.preventDefault();
   const now = new Date(), monday = key(mondayOf(now)), driver = S.driver.value;
-  if (driver !== weekDriver(state, now) &&
-      !await save(d => { d.rotation = { monday, driver }; }, `Kolejność: od ${monday} jeździ ${driver}`)) return;
+  if (driver !== weekDriver(state, now) && !await save(d => {
+    if (weekDriver(d, now) !== driver) setFlip(d, monday, !isFlipped(d, now));
+  }, `Kolejka: od ${monday} jeździ ${driver}`)) return;
   setDlg.close();
 });
+
+// --- odwrócenie kolejki od tygodnia: data.flips = lista poniedziałków ---
+const weekDlg = $('#week');
+let curWeek = null;
+// Ustawia stan (nie przełącza), żeby równoczesne kliknięcie drugiej osoby nie cofnęło zmiany.
+const setFlip = (d, m, on) => { const f = (d.flips || []).filter(x => x !== m); d.flips = on ? [...f, m].sort() : f; };
+
+function openWeek(m) {
+  curWeek = m;
+  const d = parse(m), w = weekDriver(state, d), flipped = isFlipped(state, d);
+  $('#wTitle').textContent = `Tydzień ${weekRange(m)}`;
+  $('#wInfo').textContent = `Jeździ ${w}`;
+  $('#wInfo').className = `info p${pi(w)}`;
+  $('#wText').textContent = flipped
+    ? `↻ Od tego tygodnia kolejka jest odwrócona. Cofnięcie przywróci poprzednią kolejkę: ten tydzień ${other(w)}, następny ${w} i dalej na zmianę.`
+    : `Na specjalną okazję możesz odwrócić kolejkę. Od tego tygodnia do końca: ten tydzień ${other(w)}, następny ${w} i dalej na zmianę. Tydzień dostanie znak ↻.`;
+  $('#wFlip').textContent = flipped ? 'Cofnij odwrócenie' : 'Odwróć kolejkę od tego tygodnia';
+  $('#wError').textContent = '';
+  weekDlg.showModal();
+}
+
+$('#wFlip').addEventListener('click', async () => {
+  const on = !isFlipped(state, parse(curWeek));
+  if (await save(d => setFlip(d, curWeek, on), `${on ? 'Odwrócono kolejkę' : 'Cofnięto odwrócenie kolejki'} od ${curWeek}`)) weekDlg.close();
+  else $('#wError').textContent = $('#status').textContent;
+});
+
+// --- licznik: tabela na rok, nowy rok liczy od zera, starsze lata do wyboru ---
+const statsDlg = $('#stats');
+const cell = n => `<td>${n || 0}</td>`;
+
+function fillStats() {
+  const y = +$('#stYear').value, today = key(new Date()), s = yearStats(state, y, today);
+  const row = (label, f, cls = '') => `<tr class="${cls}"><th scope="row">${label}</th>${PEOPLE.map(p => cell(f(s[p]))).join('')}</tr>`;
+  const thisYear = y === new Date().getFullYear();
+  $('#stBody').innerHTML = (thisYear
+    ? row('Dni jazdy do dziś', x => x.driven, 'sum') + row('Dni jazdy w całym roku (plan)', x => x.plan)
+    : row('Dni jazdy', x => x.plan, 'sum'))
+    + Object.entries(TYPES).map(([t, v]) => row(`<span class="chip t-${t}">${v.label}</span>`, x => x[t])).join('');
+  $('#stHint').textContent = `Dni robocze bez weekendów i świąt${y === parse(START).getFullYear() ? `, od ${shortDate(START)}` : ''}.`
+    + (thisYear ? ' „W całym roku” liczy też przyszłe wpisy i kolejkę do 31 grudnia.' : '');
+}
+
+$('#openStats').addEventListener('click', async () => {
+  if (!state) return;
+  await refresh();
+  const sel = $('#stYear'), now = new Date().getFullYear(), first = parse(START).getFullYear();
+  sel.innerHTML = Array.from({ length: now - first + 1 }, (_, i) => `<option>${now - i}</option>`).join('');
+  sel.closest('label').hidden = now === first; // wybór roku dopiero, gdy jest starszy rok
+  $('#stTitle').textContent = now === first ? `Licznik ${now}` : 'Licznik';
+  fillStats();
+  statsDlg.showModal();
+});
+$('#stYear').addEventListener('change', fillStats);
 
 // --- zasady: data.json.rules = lista wersji { text, by, at }, ostatnia = aktualna ---
 const rulesDlg = $('#rules'), rulesForm = $('#rulesForm'), R = rulesForm.elements;
@@ -378,7 +438,7 @@ passForm.addEventListener('submit', async e => {
 });
 
 // Dotknięcie tła zamyka okno (treść jest w .sheet, więc kliknięcie w samo <dialog> = tło).
-for (const dlg of [dayDlg, setDlg, passDlg])dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+for (const dlg of [dayDlg, setDlg, passDlg, weekDlg, statsDlg]) dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
 // --- nawigacja ---
 const go = n => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); render(); };

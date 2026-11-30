@@ -1,6 +1,6 @@
 // Uruchom: node test.mjs
 import assert from 'node:assert/strict';
-import { key, parse, easter, holidays, weekDriver, driverOn } from './logic.js';
+import { key, parse, easter, holidays, weekDriver, driverOn, isFlipped, yearStats } from './logic.js';
 import { encrypt, decrypt } from './auth.js';
 
 assert.equal(key(easter(2025)), '2025-04-20');
@@ -32,6 +32,37 @@ assert.equal(driverOn(data, parse('2026-12-08')), 'Mati'); // zamiana
 assert.equal(driverOn(data, parse('2026-12-10')), null); // obaj wolne
 // zmiana czasu (marzec) nie psuje liczenia tygodni
 assert.equal(weekDriver(data, parse('2027-03-29')), weekDriver(data, parse('2027-03-26')) === 'Mati' ? 'Pioter' : 'Mati');
+
+// zdarzenie osoby z kolejki zmienia kierowcę, zdarzenie drugiej osoby nie
+const ev2 = {
+  rotation: { monday: '2026-11-30', driver: 'Pioter' },
+  events: [
+    { id: 'm', type: 'mechanik', who: 'Pioter', from: '2026-11-30', to: '2026-11-30' },
+    { id: 'z', type: 'zaspal', who: 'Mati', from: '2026-12-01', to: '2026-12-01' },
+    { id: 'p', type: 'podwozka', who: 'Mati', from: '2026-12-02', to: '2026-12-02' },
+    { id: 'l', type: 'l4', who: 'Mati', from: '2026-12-31', to: '2027-01-04' }, // przełom roku: Nowy Rok i weekend nie liczone
+  ],
+};
+assert.equal(driverOn(ev2, parse('2026-11-30')), 'Mati');
+assert.equal(driverOn(ev2, parse('2026-12-01')), 'Pioter');
+assert.equal(driverOn(ev2, parse('2026-12-02')), 'Mati');
+
+// odwrócenie kolejki od tygodnia działa do końca, dwa odwrócenia się znoszą
+const fl = { ...ev2, events: [], flips: ['2026-12-14'] };
+assert.equal(weekDriver(fl, parse('2026-12-11')), 'Mati');
+assert.equal(weekDriver(fl, parse('2026-12-14')), 'Mati');
+assert.equal(weekDriver(fl, parse('2026-12-21')), 'Pioter');
+assert.ok(isFlipped(fl, parse('2026-12-16')) && !isFlipped(fl, parse('2026-12-21')));
+assert.equal(weekDriver({ ...fl, flips: ['2026-12-14', '2026-12-28'] }, parse('2027-01-04')), weekDriver(ev2, parse('2027-01-04')));
+
+// licznik: od 30.11.2026, bez weekendów i świąt (24–26.12), jazdy do dziś i w całym roku
+const st = yearStats(ev2, 2026, '2026-12-02');
+assert.deepEqual([st.Mati.driven, st.Pioter.driven], [2, 1]);
+assert.equal(st.Mati.plan + st.Pioter.plan, 22); // 24 dni robocze od 30.11 minus Wigilia i 25.12 (26.12 to sobota)
+assert.equal(st.Pioter.mechanik, 1);
+assert.equal(st.Mati.l4, 1); // 31.12 w 2026
+assert.equal(yearStats(ev2, 2027, '2026-12-02').Mati.l4, 1); // 4.01 w 2027, nowy rok liczy osobno
+assert.equal(yearStats(ev2, 2025, '2026-12-02').Mati.plan, 0); // przed startem kalendarza
 
 const box = await encrypt('github_pat_abc', 'hasło-ąę');
 assert.equal(await decrypt(box, 'hasło-ąę'), 'github_pat_abc');

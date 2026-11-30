@@ -2,6 +2,7 @@
 
 Kalendarz dojazdów do pracy (pon–pt). Mati i Pioter jeżdżą na zmianę co tydzień. Polskie święta są liczone automatycznie.
 Wpisy (wolne, L4, zaspanie, zamiana, jazda po drugiego, mechanik) są zapisywane przez GitHub API.
+Kliknięcie w pole „jeździ” odwraca kolejkę od tego tygodnia do końca (znak ↻). „Licznik” pokazuje dni jazdy i zdarzenia osobno dla każdego roku.
 
 ## Jak to działa
 

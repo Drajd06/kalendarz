@@ -40,21 +40,46 @@ export function holidays(y) {
   return (cache[y] = Object.fromEntries(list.map(([d, name]) => [key(d), name])));
 }
 
+export const isWorkday = d => d.getDay() !== 0 && d.getDay() !== 6 && !holidays(d.getFullYear())[key(d)];
 export const eventsOn = (data, k) => data.events.filter(e => e.from <= k && k <= e.to);
 
-// Kto jeździ w danym tygodniu wg stałej kolejności (co tydzień na zmianę).
+// Kto jeździ w danym tygodniu: co tydzień na zmianę, a każde odwrócenie (data.flips = poniedziałki)
+// zamienia kolejkę od swojego tygodnia do końca.
 export function weekDriver(data, d) {
-  const weeks = Math.round((mondayOf(d) - parse(data.rotation.monday)) / 6048e5);
-  return weeks % 2 === 0 ? data.rotation.driver : other(data.rotation.driver);
+  const m = mondayOf(d);
+  const weeks = Math.round((m - parse(data.rotation.monday)) / 6048e5);
+  const flips = (data.flips || []).filter(f => f <= key(m)).length;
+  return (weeks + flips) % 2 === 0 ? data.rotation.driver : other(data.rotation.driver);
 }
+export const isFlipped = (data, d) => (data.flips || []).includes(key(mondayOf(d)));
 
-// Kto faktycznie jedzie danego dnia: zamiana > nieobecność (wolne/L4) > kolejność. null = nikt.
+// Kto faktycznie jedzie danego dnia: zamiana / jazda po drugiego (jedzie osoba z wpisu)
+// > zdarzenie osoby z kolejki (wolne, L4, zaspał, mechanik: jedzie drugi) > kolejka. null = nikt.
+// Zdarzenie osoby, która nie ma kolejki, nie zmienia kierowcy.
+const AWAY = ['wolne', 'l4', 'zaspal', 'mechanik'];
 export function driverOn(data, d) {
   const ev = eventsOn(data, key(d));
-  const swap = ev.find(e => e.type === 'zamiana');
-  if (swap) return swap.who;
-  const away = p => ev.some(e => e.who === p && (e.type === 'wolne' || e.type === 'l4'));
+  const drove = ev.find(e => e.type === 'zamiana' || e.type === 'podwozka');
+  if (drove) return drove.who;
+  const away = p => ev.some(e => e.who === p && AWAY.includes(e.type));
   const sched = weekDriver(data, d);
   if (!away(sched)) return sched;
   return away(other(sched)) ? null : other(sched);
+}
+
+// Od tego dnia prowadzony jest kalendarz; wcześniejszych jazd nie liczymy.
+export const START = '2026-11-30';
+
+// Licznik roku y (dni robocze bez świąt, od START): na osobę dni jazdy do `today` włącznie,
+// dni jazdy w całym roku wg obecnych wpisów (plan) i liczba dni każdego typu zdarzenia.
+export function yearStats(data, y, today) {
+  const s = Object.fromEntries(PEOPLE.map(p => [p, { driven: 0, plan: 0 }]));
+  const from = `${y}-01-01` > START ? `${y}-01-01` : START;
+  for (let d = parse(from); d.getFullYear() === y; d = addDays(d, 1)) {
+    if (!isWorkday(d)) continue;
+    const k = key(d), drv = driverOn(data, d);
+    if (drv) { s[drv].plan++; if (k <= today) s[drv].driven++; }
+    for (const e of eventsOn(data, k)) if (s[e.who]) s[e.who][e.type] = (s[e.who][e.type] || 0) + 1;
+  }
+  return s;
 }
