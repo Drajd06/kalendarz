@@ -9,6 +9,10 @@
   --pioter: #b04600;
   --pioter-bg: #ffead6;
   --red: #c4161c;
+  --none: #e6e8ec;
+  --hol: #fdf0f0;
+  --hol-line: #f0c4c4;
+  --note: #fff4c2;
   font: 17px/1.4 "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -26,7 +30,7 @@ button {
 }
 @media (hover: hover) { button:hover { border-color: var(--muted); } }
 :focus-visible { outline: 3px solid var(--mati); outline-offset: 2px; }
-.primary { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 600; }
+.primary { background: var(--ink); border-color: var(--ink); color: var(--card); font-weight: 600; }
 
 /* nagłówek */
 header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
@@ -35,13 +39,13 @@ header h1::first-letter { text-transform: uppercase; }
 .nav { display: flex; gap: 8px; }
 #prev, #next { font-size: 1.6rem; width: 48px; padding: 0; }
 #openSettings { font-size: 1.3rem; width: 48px; padding: 0; }
-#status { margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: #fff4c2; }
+#status { margin: 0 0 12px; padding: 10px 14px; border-radius: 8px; background: var(--note); }
 #status:empty { display: none; }
 
 /* kolory osób */
 .p0 { background: var(--mati-bg); color: var(--mati); }
 .p1 { background: var(--pioter-bg); color: var(--pioter); }
-.p-1 { background: #e6e8ec; color: var(--ink); }
+.p-1 { background: var(--none); color: var(--ink); }
 
 /* karta "dziś" */
 .todaycard {
@@ -83,9 +87,9 @@ header h1::first-letter { text-transform: uppercase; }
 .wd { display: none; }
 .today { border: 3px solid var(--ink); padding: 6px; }
 .out { opacity: .4; }
-.hol { background: #fdf0f0; border-color: #f0c4c4; }
+.hol { background: var(--hol); border-color: var(--hol-line); }
 .hol .num, .holname, .info.p-hol { color: var(--red); }
-.info.p-hol { background: #fdf0f0; }
+.info.p-hol { background: var(--hol); }
 .holname { font-size: .9rem; font-weight: 600; }
 .drv { align-self: flex-start; padding: 1px 8px; border-radius: 6px; font-size: .9rem; font-weight: 600; }
 
@@ -103,10 +107,37 @@ header h1::first-letter { text-transform: uppercase; }
 .t-mechanik { --c: #475569; --bg: #e4e8ee; }
 .t-odbior   { --c: #7a5230; --bg: #f1e6da; }
 
+/* ciemny motyw: te same role kolorów, jaśniejsze akcenty na ciemnym tle */
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --paper: #13161c;
+  --card: #1d2129;
+  --ink: #e9ebf0;
+  --muted: #a3abb9;
+  --line: #363d4a;
+  --mati: #93b3ff;
+  --mati-bg: #1f2d55;
+  --pioter: #ffad72;
+  --pioter-bg: #45291a;
+  --red: #ff8a8a;
+  --none: #2b3039;
+  --hol: #3a1d21;
+  --hol-line: #6e3036;
+  --note: #4a3f12;
+}
+[data-theme=dark] .t-wolne    { --c: #4ade80; --bg: #173d27; }
+[data-theme=dark] .t-l4       { --c: #f87171; --bg: #4a1e21; }
+[data-theme=dark] .t-zaspal   { --c: #a78bfa; --bg: #2f2552; }
+[data-theme=dark] .t-zamiana  { --c: #f472b6; --bg: #4a1b35; }
+[data-theme=dark] .t-podwozka { --c: #22d3ee; --bg: #123a45; }
+[data-theme=dark] .t-mechanik { --c: #94a3b8; --bg: #2b323d; }
+[data-theme=dark] .t-odbior   { --c: #d1a06f; --bg: #3d2d1f; }
+[data-theme=dark] dialog::backdrop { background: rgb(0 0 0 / .6); }
+
 /* okna */
 dialog {
   width: min(480px, calc(100vw - 24px)); max-height: calc(100dvh - 24px);
-  padding: 0; border: none; border-radius: 12px; color: var(--ink);
+  padding: 0; border: none; border-radius: 12px; color: var(--ink); background: var(--card);
 }
 dialog::backdrop { background: rgb(20 24 32 / .45); }
 .sheet { position: relative; padding: 20px; }
@@ -160,6 +191,7 @@ textarea {
 .stats.ev .sub th { padding: 4px 2px; font-size: .78rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
 .stats.ev td { font-size: 1.05rem; }
 .stats.ev .sum td { font-size: 1.25rem; }
+.stats td.na { color: var(--muted); font-weight: 400; }
 .stats.ev td:nth-child(3), .stats.ev .sub th:nth-child(3) { border-right: 2px solid var(--line); }
 .dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .dates input { min-width: 0; padding: 0 6px; }

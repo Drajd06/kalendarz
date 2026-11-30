@@ -266,11 +266,22 @@ $('#dList').addEventListener('click', async e => {
 // --- ustawienia ---
 const setDlg = $('#settings'), setForm = $('#setForm'), S = setForm.elements;
 setForm.querySelector('.whoBtns').innerHTML = whoButtons('driver');
+const THEME_KEY = 'kalendarz-motyw'; // ten sam klucz w skrypcie w <head> (motyw przed pierwszym rysowaniem)
+const root = document.documentElement;
+const syncThemeColor = () => { $('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--paper').trim(); };
+setForm.addEventListener('change', e => {
+  if (e.target.name !== 'theme') return;
+  root.dataset.theme = e.target.value;
+  try { localStorage.setItem(THEME_KEY, e.target.value); } catch {} // tryb prywatny: motyw działa do zamknięcia karty
+  syncThemeColor();
+});
+syncThemeColor();
 
 $('#openSettings').addEventListener('click', () => {
   if (!state) return;
   $('#sUser').textContent = `Zalogowany: ${session.user}`;
   S.driver.value = weekDriver(state, new Date());
+  S.theme.value = root.dataset.theme;
   setDlg.showModal();
 });
 $('#sCancel').addEventListener('click', () => setDlg.close());
@@ -331,9 +342,10 @@ function fillStats() {
   $('#stOwe').textContent = diff
     ? `${debtor} ma do oddania ${days(Math.abs(diff))} ${DATIVE[other(debtor)]}.`
     : 'Nikt nie ma dni do oddania.';
-  const evRow = (label, f, cls = '') =>
-    `<tr class="${cls}"><th scope="row">${label}</th>${PEOPLE.map(p => cell(f(s[p].own)) + cell(f(s[p].notOwn))).join('')}</tr>`;
-  $('#stEvents').innerHTML = Object.entries(TYPES).map(([t, v]) => evRow(`<span class="chip t-${t}">${v.label}</span>`, c => c[t])).join('')
+  const na = '<td class="na" title="Odbiór jest możliwy tylko w nie swoim tygodniu">–</td>';
+  const evRow = (label, f, cls = '', noOwn = false) =>
+    `<tr class="${cls}"><th scope="row">${label}</th>${PEOPLE.map(p => (noOwn ? na : cell(f(s[p].own))) + cell(f(s[p].notOwn))).join('')}</tr>`;
+  $('#stEvents').innerHTML = Object.entries(TYPES).map(([t, v]) => evRow(`<span class="chip t-${t}">${v.label}</span>`, c => c[t], '', t === 'odbior')).join('')
     + evRow('Suma', total, 'sum');
   $('#stHint').textContent = `Dni robocze bez weekendów i świąt${y === parse(START).getFullYear() ? `, od ${shortDate(START)}` : ''}.`
     + ' Swój tydzień: zdarzenie w tygodniu, w którym ta osoba ma kolejkę (wtedy zwykle jedzie drugi).'

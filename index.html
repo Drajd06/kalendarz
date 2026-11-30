@@ -12,6 +12,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
   <link rel="stylesheet" href="style.css">
+  <script>
+    // motyw przed pierwszym rysowaniem: ostatnio wybrany, a za pierwszym razem jak w systemie
+    try { var t = localStorage.getItem('kalendarz-motyw'); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  </script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -120,6 +125,13 @@
       <fieldset class="pick">
         <legend>W tym tygodniu jeździ</legend>
         <div class="whoBtns"></div>
+      </fieldset>
+      <fieldset class="pick">
+        <legend>Motyw</legend>
+        <div class="whoBtns">
+          <label><input type="radio" name="theme" value="light"><span class="p-1">Jasny</span></label>
+          <label><input type="radio" name="theme" value="dark"><span class="p-1">Ciemny</span></label>
+        </div>
       </fieldset>
       <div class="row">
         <button type="button" id="sCancel">Anuluj</button>
