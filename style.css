@@ -54,7 +54,14 @@ header h1::first-letter { text-transform: uppercase; }
 .todaycard .chip { color: var(--ink); }
 .tc-add { margin-left: auto; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--ink); font-weight: 600; }
 
-/* siatka */
+/* siatka: dwa miesiące, obok siebie na szerokim ekranie */
+#cal { display: grid; gap: 28px; }
+.mtitle { margin: 0 0 8px; font-size: 1.3rem; font-weight: 800; }
+.mtitle::first-letter { text-transform: uppercase; }
+@media (min-width: 1500px) {
+  body { max-width: 2200px; padding: 16px 24px; }
+  #cal { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .wdays, .week { display: grid; grid-template-columns: 84px repeat(5, minmax(0, 1fr)); gap: 6px; }
 .wdays { padding-bottom: 6px; color: var(--muted); font-weight: 600; text-align: center; }
 .week { margin-bottom: 6px; }
@@ -161,7 +168,7 @@ select, input:not([type=radio]) {
   .tc-who { font-size: 1.9rem; }
   .tc-add { flex: 1 0 100%; margin: 4px 0 0; text-align: center; padding: 12px; }
 
-  .wdays { display: none; }
+  .wdays, .mtitle, .m2, .month + .month { display: none; }
   .week { grid-template-columns: minmax(0, 1fr); gap: 4px; margin-bottom: 14px; }
   .lane { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: 6px; padding: 8px 12px; }
   .lane small { font-size: 1rem; }

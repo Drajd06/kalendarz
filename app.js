@@ -110,22 +110,32 @@ function renderToday() {
   card.hidden = false;
 }
 
-function render() {
-  $('#title').textContent = view.toLocaleDateString('pl', { month: 'long', year: 'numeric' });
-  if (!state) return;
-  renderToday();
-  const m = view.getMonth(), last = new Date(view.getFullYear(), m + 1, 0), todayKey = key(new Date());
-  let mon = mondayOf(view);
-  if (view.getDay() === 0 || view.getDay() === 6) mon = addDays(mon, 7); // 1. w weekend: pomiń tydzień poprzedniego miesiąca
-  let html = '';
+const monthName = d => d.toLocaleDateString('pl', { month: 'long', year: 'numeric' });
+
+function monthHtml(first, todayKey) {
+  const m = first.getMonth(), last = new Date(first.getFullYear(), m + 1, 0);
+  let mon = mondayOf(first);
+  if (first.getDay() === 0 || first.getDay() === 6) mon = addDays(mon, 7); // 1. w weekend: pomiń tydzień poprzedniego miesiąca
+  let html = `<section class="month"><h2 class="mtitle">${monthName(first)}</h2>
+    <div class="wdays" aria-hidden="true"><span></span>${WD.map(d => `<span>${d}</span>`).join('')}</div>`;
   for (; mon <= last; mon = addDays(mon, 7)) {
     const w = weekDriver(state, mon);
-    html += `<section class="week"><div class="lane p${pi(w)}"><small>jeździ</small>${w}
+    html += `<div class="week"><div class="lane p${pi(w)}"><small>jeździ</small>${w}
       <span class="range">${shortDate(key(mon))} – ${shortDate(key(addDays(mon, 4)))}</span></div>`;
     for (let i = 0; i < 5; i++) html += dayCell(addDays(mon, i), m, todayKey);
-    html += '</section>';
+    html += '</div>';
   }
-  $('#cal').innerHTML = html;
+  return html + '</section>';
+}
+
+// Na PC widać ten i następny miesiąc, na telefonie tylko pierwszy (CSS ukrywa drugi).
+function render() {
+  const next = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+  $('#title').innerHTML = `${monthName(view)}<span class="m2"> – ${monthName(next)}</span>`;
+  if (!state) return;
+  renderToday();
+  const todayKey = key(new Date());
+  $('#cal').innerHTML = monthHtml(view, todayKey) + monthHtml(next, todayKey);
 }
 
 const whoButtons = name => PEOPLE.map(p =>
