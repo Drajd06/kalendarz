@@ -51,15 +51,23 @@ export function weekDriver(data, d) {
   const flips = (data.flips || []).filter(f => f <= key(m)).length;
   return (weeks + flips) % 2 === 0 ? data.rotation.driver : other(data.rotation.driver);
 }
+// Odbiór (oddanie dni do wyrównania rachunku) ma sens tylko w nie swoim tygodniu.
+// Zwraca pierwszy dzień roboczy z zakresu, który jest w tygodniu osoby z wpisu, albo null.
+export function ownWeekDay(data, e) {
+  for (let d = parse(e.from); key(d) <= e.to; d = addDays(d, 1)) {
+    if (isWorkday(d) && weekDriver(data, d) === e.who) return key(d);
+  }
+  return null;
+}
 export const isFlipped = (data, d) => (data.flips || []).includes(key(mondayOf(d)));
 
-// Kto faktycznie jedzie danego dnia: zamiana / jazda po drugiego (jedzie osoba z wpisu)
-// > zdarzenie osoby z kolejki (wolne, L4, zaspał, mechanik, odbiór: jedzie drugi) > kolejka. null = nikt.
+// Kto faktycznie jedzie danego dnia: zamiana / jazda po drugiego / odbiór (jedzie osoba z wpisu)
+// > zdarzenie osoby z kolejki (wolne, L4, zaspał, mechanik: jedzie drugi) > kolejka. null = nikt.
 // Zdarzenie osoby, która nie ma kolejki, nie zmienia kierowcy.
-const AWAY = ['wolne', 'l4', 'zaspal', 'mechanik', 'odbior'];
+const AWAY = ['wolne', 'l4', 'zaspal', 'mechanik'];
 export function driverOn(data, d) {
   const ev = eventsOn(data, key(d));
-  const drove = ev.find(e => e.type === 'zamiana' || e.type === 'podwozka');
+  const drove = ev.find(e => e.type === 'zamiana' || e.type === 'podwozka' || e.type === 'odbior');
   if (drove) return drove.who;
   const away = p => ev.some(e => e.who === p && AWAY.includes(e.type));
   const sched = weekDriver(data, d);

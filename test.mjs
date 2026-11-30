@@ -1,6 +1,6 @@
 // Uruchom: node test.mjs
 import assert from 'node:assert/strict';
-import { key, parse, easter, holidays, weekDriver, driverOn, isFlipped, yearStats } from './logic.js';
+import { key, parse, easter, holidays, weekDriver, driverOn, isFlipped, yearStats, ownWeekDay } from './logic.js';
 import { encrypt, decrypt } from './auth.js';
 
 assert.equal(key(easter(2025)), '2025-04-20');
@@ -47,7 +47,12 @@ assert.equal(driverOn(ev2, parse('2026-11-30')), 'Mati');
 assert.equal(driverOn(ev2, parse('2026-12-01')), 'Pioter');
 assert.equal(driverOn(ev2, parse('2026-12-02')), 'Mati');
 const one = e => ({ ...ev2, events: [{ ...e, from: '2026-11-30', to: '2026-11-30' }] }); // 30.11 = tydzień Piotera
-assert.equal(driverOn(one({ type: 'odbior', who: 'Pioter' }), parse('2026-11-30')), 'Mati');
+assert.equal(driverOn(one({ type: 'odbior', who: 'Mati' }), parse('2026-11-30')), 'Mati'); // Mati oddaje dzień w tygodniu Piotera
+assert.equal(ownWeekDay(ev2, { who: 'Mati', from: '2026-11-30', to: '2026-12-06' }), null);
+assert.equal(ownWeekDay(ev2, { who: 'Mati', from: '2026-12-04', to: '2026-12-08' }), '2026-12-07'); // 7.12 to tydzień Matiego
+// odbiór Piotera w tygodniu Matiego zmniejsza jego dług
+const owe = { ...ev2, events: [...ev2.events, { type: 'odbior', who: 'Pioter', from: '2026-12-07', to: '2026-12-07' }] };
+assert.deepEqual([yearStats(owe, 2026, '2026-12-31').Mati.extra, yearStats(owe, 2026, '2026-12-31').Pioter.extra], [2, 1]);
 assert.equal(driverOn(one({ type: 'wolne', who: 'Mati' }), parse('2026-11-30')), 'Pioter');
 
 // odwrócenie kolejki od tygodnia działa do końca, dwa odwrócenia się znoszą

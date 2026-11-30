@@ -1,4 +1,4 @@
-import { PEOPLE, other, key, parse, addDays, mondayOf, holidays, isWorkday, eventsOn, weekDriver, isFlipped, driverOn, START, yearStats } from './logic.js';
+import { PEOPLE, other, key, parse, addDays, mondayOf, holidays, isWorkday, eventsOn, weekDriver, isFlipped, driverOn, START, yearStats, ownWeekDay } from './logic.js';
 import { DATA_REPO, AUTH_REPO, encrypt, decrypt } from './auth.js';
 
 const contents = (repo, file) => `https://api.github.com/repos/${repo}/contents/${file}`;
@@ -15,7 +15,7 @@ const TYPES = {
   zamiana:  { label: 'Zamiana',           ask: 'Kto jechał zamiast drugiego?',         chip: 'Zamiana, jechał {w}' },
   podwozka: { label: 'Jazda po drugiego', ask: 'Kto pojechał po drugiego (brak auta)?', chip: '{w} jechał po drugiego' },
   mechanik: { label: 'Mechanik',          ask: 'Czyje auto u mechanika?',              chip: 'Mechanik: {w}', ph: 'np. oddanie auta' },
-  odbior:   { label: 'Odbiór',            ask: 'Kto odbierał auto (od mechanika)?',    chip: 'Odbiór auta: {w}' },
+  odbior:   { label: 'Odbiór',            ask: 'Kto oddaje dzień (jedzie w nie swoim tygodniu)?', chip: 'Odbiór: jechał {w}', ph: 'np. za mechanika 30.11' },
 };
 const WD = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt'];
 
@@ -222,6 +222,7 @@ function openDay(k) {
   if (!state) return;
   current = k;
   addForm.reset();
+  $('#fError').textContent = '';
   F.from.value = F.to.value = k;
   F.who.value = session.user; // najczęściej wpis dotyczy siebie; da się zmienić
   updateType();
@@ -249,6 +250,9 @@ addForm.addEventListener('submit', async e => {
     to: F.to.value < F.from.value ? F.from.value : F.to.value,
     note: F.note.value.trim(),
   };
+  const own = ev.type === 'odbior' && ownWeekDay(state, ev);
+  $('#fError').textContent = own ? `Odbiór może być tylko w nie swoim tygodniu. ${shortDate(own)} to tydzień ${ev.who}.` : '';
+  if (own) return;
   if (await save(d => { d.events.push(ev); }, `Dodano: ${chipText(ev)} (${ev.from}${ev.to !== ev.from ? ` – ${ev.to}` : ''})`)) dayDlg.close();
 });
 
