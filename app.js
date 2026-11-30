@@ -14,7 +14,8 @@ const TYPES = {
   zaspal:   { label: 'Zaspał',            ask: 'Kto zaspał?',                          chip: 'Zaspał: {w}' },
   zamiana:  { label: 'Zamiana',           ask: 'Kto jechał zamiast drugiego?',         chip: 'Zamiana, jechał {w}' },
   podwozka: { label: 'Jazda po drugiego', ask: 'Kto pojechał po drugiego (brak auta)?', chip: '{w} jechał po drugiego' },
-  mechanik: { label: 'Mechanik',          ask: 'Czyje auto u mechanika?',              chip: 'Mechanik: {w}', ph: 'np. oddanie, odbiór' },
+  mechanik: { label: 'Mechanik',          ask: 'Czyje auto u mechanika?',              chip: 'Mechanik: {w}', ph: 'np. oddanie auta' },
+  odbior:   { label: 'Odbiór',            ask: 'Kto odbierał auto (od mechanika)?',    chip: 'Odbiór auta: {w}' },
 };
 const WD = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt'];
 
@@ -309,6 +310,9 @@ $('#wFlip').addEventListener('click', async () => {
 // --- licznik: tabela na rok, nowy rok liczy od zera, starsze lata do wyboru ---
 const statsDlg = $('#stats');
 const cell = n => `<td>${n || 0}</td>`;
+const DATIVE = { Mati: 'Matiemu', Pioter: 'Pioterowi' };
+const days = n => `${n} ${n === 1 ? 'dzień' : 'dni'}`;
+const total = c => Object.values(c).reduce((a, n) => a + n, 0);
 
 function fillStats() {
   const y = +$('#stYear').value, today = key(new Date()), s = yearStats(state, y, today);
@@ -317,9 +321,19 @@ function fillStats() {
   $('#stBody').innerHTML = (thisYear
     ? row('Dni jazdy do dziś', x => x.driven, 'sum') + row('Dni jazdy w całym roku (plan)', x => x.plan)
     : row('Dni jazdy', x => x.plan, 'sum'))
-    + Object.entries(TYPES).map(([t, v]) => row(`<span class="chip t-${t}">${v.label}</span>`, x => x[t])).join('');
+    + row('Jazdy za drugiego', x => x.extra);
+  // do oddania = różnica jazd za drugiego, liczona z faktycznego kierowcy (dwa zdarzenia jednego dnia to jeden dzień)
+  const diff = s[PEOPLE[0]].extra - s[PEOPLE[1]].extra, debtor = diff > 0 ? PEOPLE[1] : PEOPLE[0];
+  $('#stOwe').textContent = diff
+    ? `${debtor} ma do oddania ${days(Math.abs(diff))} ${DATIVE[other(debtor)]}.`
+    : 'Nikt nie ma dni do oddania.';
+  const evRow = (label, f, cls = '') =>
+    `<tr class="${cls}"><th scope="row">${label}</th>${PEOPLE.map(p => cell(f(s[p].own)) + cell(f(s[p].notOwn))).join('')}</tr>`;
+  $('#stEvents').innerHTML = Object.entries(TYPES).map(([t, v]) => evRow(`<span class="chip t-${t}">${v.label}</span>`, c => c[t])).join('')
+    + evRow('Suma', total, 'sum');
   $('#stHint').textContent = `Dni robocze bez weekendów i świąt${y === parse(START).getFullYear() ? `, od ${shortDate(START)}` : ''}.`
-    + (thisYear ? ' „W całym roku” liczy też przyszłe wpisy i kolejkę do 31 grudnia.' : '');
+    + ' Swój tydzień: zdarzenie w tygodniu, w którym ta osoba ma kolejkę (wtedy zwykle jedzie drugi).'
+    + (thisYear ? ' Jazdy za drugiego, zdarzenia i „w całym roku” liczą też przyszłe wpisy.' : '');
 }
 
 $('#openStats').addEventListener('click', async () => {

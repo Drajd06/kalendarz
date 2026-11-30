@@ -101,6 +101,7 @@ header h1::first-letter { text-transform: uppercase; }
 .t-zamiana  { --c: #be185d; --bg: #fce4ef; }
 .t-podwozka { --c: #0e7490; --bg: #d9f3f8; }
 .t-mechanik { --c: #475569; --bg: #e4e8ee; }
+.t-odbior   { --c: #7a5230; --bg: #f1e6da; }
 
 /* okna */
 dialog {
@@ -129,6 +130,7 @@ select, input:not([type=radio]) {
   font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
 }
 #rules { width: min(760px, calc(100vw - 24px)); }
+#stats { width: min(620px, calc(100vw - 24px)); }
 textarea {
   display: block; width: 100%; min-height: 40vh; margin-top: 12px; padding: 10px; resize: vertical;
   font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
@@ -151,6 +153,14 @@ textarea {
 .stats .sum th { font-weight: 600; }
 .stats .sum td { font-size: 1.45rem; font-weight: 800; }
 .stats .chip { display: inline-block; white-space: nowrap; }
+.owe { margin: 12px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--paper); font-weight: 600; }
+.stats.ev { margin-top: 6px; }
+.stats.ev td, .stats.ev .sub th { width: 3.8rem; }
+.stats.ev thead tr:first-child th { width: auto; }
+.stats.ev .sub th { padding: 4px 2px; font-size: .78rem; font-weight: 600; line-height: 1.2; color: var(--muted); }
+.stats.ev td { font-size: 1.05rem; }
+.stats.ev .sum td { font-size: 1.25rem; }
+.stats.ev td:nth-child(3), .stats.ev .sub th:nth-child(3) { border-right: 2px solid var(--line); }
 .dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .dates input { min-width: 0; padding: 0 6px; }
 
@@ -212,7 +222,9 @@ textarea {
     border-radius: 16px 16px 0 0;
   }
   dialog:not(.center) .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #rules { width: 100%; }
+  #rules, #stats { width: 100%; }
   .stats td, .stats thead th { width: 4em; }
+  .stats.ev td, .stats.ev .sub th { width: 3.3rem; }
+  .stats.ev .chip { white-space: normal; }
   dialog.center { margin-top: 12vh; } /* okna z hasłem u góry, żeby klawiatura ich nie zasłoniła */
 }

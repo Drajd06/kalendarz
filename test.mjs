@@ -46,6 +46,9 @@ const ev2 = {
 assert.equal(driverOn(ev2, parse('2026-11-30')), 'Mati');
 assert.equal(driverOn(ev2, parse('2026-12-01')), 'Pioter');
 assert.equal(driverOn(ev2, parse('2026-12-02')), 'Mati');
+const one = e => ({ ...ev2, events: [{ ...e, from: '2026-11-30', to: '2026-11-30' }] }); // 30.11 = tydzień Piotera
+assert.equal(driverOn(one({ type: 'odbior', who: 'Pioter' }), parse('2026-11-30')), 'Mati');
+assert.equal(driverOn(one({ type: 'wolne', who: 'Mati' }), parse('2026-11-30')), 'Pioter');
 
 // odwrócenie kolejki od tygodnia działa do końca, dwa odwrócenia się znoszą
 const fl = { ...ev2, events: [], flips: ['2026-12-14'] };
@@ -59,9 +62,11 @@ assert.equal(weekDriver({ ...fl, flips: ['2026-12-14', '2026-12-28'] }, parse('2
 const st = yearStats(ev2, 2026, '2026-12-02');
 assert.deepEqual([st.Mati.driven, st.Pioter.driven], [2, 1]);
 assert.equal(st.Mati.plan + st.Pioter.plan, 22); // 24 dni robocze od 30.11 minus Wigilia i 25.12 (26.12 to sobota)
-assert.equal(st.Pioter.mechanik, 1);
-assert.equal(st.Mati.l4, 1); // 31.12 w 2026
-assert.equal(yearStats(ev2, 2027, '2026-12-02').Mati.l4, 1); // 4.01 w 2027, nowy rok liczy osobno
+assert.equal(st.Pioter.own.mechanik, 1); // w tygodniu Piotera
+assert.equal(st.Mati.notOwn.zaspal, 1); // w tygodniu Piotera, nie zmienia kierowcy
+assert.deepEqual([st.Mati.extra, st.Pioter.extra], [2, 0]); // 30.11 za mechanika Piotera, 2.12 jazda po drugiego
+assert.equal(st.Mati.notOwn.l4, 1); // 31.12 w 2026, tydzień Piotera
+assert.equal(yearStats(ev2, 2027, '2026-12-02').Mati.own.l4, 1); // 4.01 w 2027 (tydzień Matiego), nowy rok liczy osobno
 assert.equal(yearStats(ev2, 2025, '2026-12-02').Mati.plan, 0); // przed startem kalendarza
 
 const box = await encrypt('github_pat_abc', 'hasło-ąę');

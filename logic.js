@@ -54,9 +54,9 @@ export function weekDriver(data, d) {
 export const isFlipped = (data, d) => (data.flips || []).includes(key(mondayOf(d)));
 
 // Kto faktycznie jedzie danego dnia: zamiana / jazda po drugiego (jedzie osoba z wpisu)
-// > zdarzenie osoby z kolejki (wolne, L4, zaspał, mechanik: jedzie drugi) > kolejka. null = nikt.
+// > zdarzenie osoby z kolejki (wolne, L4, zaspał, mechanik, odbiór: jedzie drugi) > kolejka. null = nikt.
 // Zdarzenie osoby, która nie ma kolejki, nie zmienia kierowcy.
-const AWAY = ['wolne', 'l4', 'zaspal', 'mechanik'];
+const AWAY = ['wolne', 'l4', 'zaspal', 'mechanik', 'odbior'];
 export function driverOn(data, d) {
   const ev = eventsOn(data, key(d));
   const drove = ev.find(e => e.type === 'zamiana' || e.type === 'podwozka');
@@ -70,16 +70,21 @@ export function driverOn(data, d) {
 // Od tego dnia prowadzony jest kalendarz; wcześniejszych jazd nie liczymy.
 export const START = '2026-11-30';
 
-// Licznik roku y (dni robocze bez świąt, od START): na osobę dni jazdy do `today` włącznie,
-// dni jazdy w całym roku wg obecnych wpisów (plan) i liczba dni każdego typu zdarzenia.
+// Licznik roku y (dni robocze bez świąt, od START), na osobę:
+// driven = dni jazdy do `today` włącznie, plan = dni jazdy w całym roku wg wpisów i kolejki,
+// extra = dni jazdy w nie swoim tygodniu (za drugiego),
+// own[typ] / notOwn[typ] = dni zdarzeń w swoim / nie swoim tygodniu.
 export function yearStats(data, y, today) {
-  const s = Object.fromEntries(PEOPLE.map(p => [p, { driven: 0, plan: 0 }]));
+  const s = Object.fromEntries(PEOPLE.map(p => [p, { driven: 0, plan: 0, extra: 0, own: {}, notOwn: {} }]));
   const from = `${y}-01-01` > START ? `${y}-01-01` : START;
   for (let d = parse(from); d.getFullYear() === y; d = addDays(d, 1)) {
     if (!isWorkday(d)) continue;
-    const k = key(d), drv = driverOn(data, d);
-    if (drv) { s[drv].plan++; if (k <= today) s[drv].driven++; }
-    for (const e of eventsOn(data, k)) if (s[e.who]) s[e.who][e.type] = (s[e.who][e.type] || 0) + 1;
+    const k = key(d), drv = driverOn(data, d), w = weekDriver(data, d);
+    if (drv) { s[drv].plan++; if (k <= today) s[drv].driven++; if (drv !== w) s[drv].extra++; }
+    for (const e of eventsOn(data, k)) {
+      const c = s[e.who]?.[e.who === w ? 'own' : 'notOwn'];
+      if (c) c[e.type] = (c[e.type] || 0) + 1;
+    }
   }
   return s;
 }
