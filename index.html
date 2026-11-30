@@ -21,6 +21,7 @@
       <button id="prev" aria-label="Poprzedni miesiąc">‹</button>
       <button id="today">Dziś</button>
       <button id="next" aria-label="Następny miesiąc">›</button>
+      <button id="openRules">Zasady</button>
       <button id="openSettings" aria-label="Ustawienia">⚙</button>
     </nav>
   </header>
@@ -55,6 +56,21 @@
         </label>
         <button class="primary">Dodaj wpis</button>
       </form>
+    </div>
+  </dialog>
+
+  <dialog id="rules" aria-labelledby="rTitle">
+    <div class="sheet">
+      <div class="x"><button type="button" id="rClose" aria-label="Zamknij">×</button></div>
+      <h2 id="rTitle">Zasady</h2>
+      <form id="rulesForm">
+        <textarea name="text" aria-labelledby="rTitle"></textarea>
+        <p id="rInfo" class="hint"></p>
+        <p id="rError" class="error" role="alert"></p>
+        <button class="primary">Zapisz zasady</button>
+      </form>
+      <h3>Historia zmian</h3>
+      <ol id="rHistory" class="history"></ol>
     </div>
   </dialog>
 

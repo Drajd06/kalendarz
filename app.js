@@ -274,6 +274,54 @@ setForm.addEventListener('submit', async e => {
   setDlg.close();
 });
 
+// --- zasady: data.json.rules = lista wersji { text, by, at }, ostatnia = aktualna ---
+const rulesDlg = $('#rules'), rulesForm = $('#rulesForm'), R = rulesForm.elements;
+let rulesBase = 0; // liczba wersji w chwili otwarcia, do wykrycia równoczesnej zmiany
+const when = iso => new Date(iso).toLocaleString('pl', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const currentRules = () => state.rules?.at(-1)?.text || '';
+
+function fillRules() {
+  const v = state.rules || [];
+  rulesBase = v.length;
+  R.text.value = currentRules();
+  $('#rError').textContent = '';
+  $('#rInfo').textContent = v.length ? `Ostatnia zmiana: ${v.at(-1).by}, ${when(v.at(-1).at)}` : 'Brak zasad. Wpisz je i zapisz.';
+  $('#rHistory').innerHTML = v.length
+    ? v.map(x => `<li><details><summary><b>${esc(x.by)}</b>, ${when(x.at)}</summary><div class="ver">${
+        x.text ? esc(x.text) : '<i>(puste)</i>'}</div></details></li>`).reverse().join('')
+    : '<li class="hint">Brak zmian.</li>';
+}
+
+$('#openRules').addEventListener('click', async () => {
+  if (!state) return;
+  await refresh(); // najświeższe zasady przed edycją
+  fillRules();
+  rulesDlg.showModal();
+});
+
+const closeRules = e => {
+  if (R.text.value !== currentRules() && !confirm('Zamknąć bez zapisywania zmian?')) return e.preventDefault();
+  rulesDlg.close();
+};
+$('#rClose').addEventListener('click', closeRules);
+rulesDlg.addEventListener('cancel', closeRules); // Escape
+
+rulesForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = R.text.value.trimEnd();
+  if (text === currentRules()) { $('#rError').textContent = 'Nic nie zmieniono.'; return; }
+  const ok = await save(d => {
+    d.rules ||= [];
+    if (d.rules.length !== rulesBase) {
+      throw new Error('ktoś zmienił zasady w międzyczasie. Skopiuj swój tekst, zamknij okno i otwórz je ponownie');
+    }
+    d.rules.push({ text, by: session.user, at: new Date().toISOString() });
+  }, 'zmiana zasad');
+  if (!ok) { $('#rError').textContent = $('#status').textContent; return; }
+  fillRules();
+  $('#rInfo').textContent = `Zapisano. ${$('#rInfo').textContent}`;
+});
+
 // --- zmiana hasła: token zaszyfrowany nowym hasłem trafia do auth.json ---
 const passDlg = $('#passwd'), passForm = $('#passForm'), P = passForm.elements;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
