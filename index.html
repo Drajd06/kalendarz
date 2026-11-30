@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kalendarz jeżdżenia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <button id="prev" aria-label="Poprzedni miesiąc">‹</button>
+    <h1 id="title" aria-live="polite"></h1>
+    <button id="next" aria-label="Następny miesiąc">›</button>
+    <button id="today">Dziś</button>
+    <button id="openSettings" aria-label="Ustawienia">⚙</button>
+  </header>
+  <p id="status" role="status">Wczytywanie…</p>
+
+  <div class="wdays" aria-hidden="true"><span></span><span>Pon</span><span>Wt</span><span>Śr</span><span>Czw</span><span>Pt</span></div>
+  <main id="cal"></main>
+
+  <dialog id="day" aria-labelledby="dTitle">
+    <h2 id="dTitle"></h2>
+    <p id="dInfo" class="info"></p>
+    <ul id="dList" class="list"></ul>
+
+    <form id="addForm">
+      <h3>Dodaj wpis</h3>
+      <label>Co się stało?
+        <select name="type"></select>
+      </label>
+      <fieldset class="who">
+        <legend id="fAsk"></legend>
+        <div class="whoBtns"></div>
+      </fieldset>
+      <div class="dates">
+        <label>Od <input type="date" name="from" required></label>
+        <label>Do <input type="date" name="to" required></label>
+      </div>
+      <label>Notatka (opcjonalnie)
+        <input name="note" maxlength="80" autocomplete="off">
+      </label>
+      <button class="primary">Dodaj wpis</button>
+    </form>
+
+    <form method="dialog" class="row"><button>Zamknij</button></form>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="sTitle">
+    <form id="setForm">
+      <h2 id="sTitle">Ustawienia</h2>
+      <p class="user"><span id="sUser"></span> <button type="button" id="logout">Wyloguj</button></p>
+      <fieldset class="who">
+        <legend>W tym tygodniu jeździ</legend>
+        <div class="whoBtns"></div>
+      </fieldset>
+      <div class="row">
+        <button type="button" id="sCancel">Anuluj</button>
+        <button class="primary">Zapisz ustawienia</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="login" aria-labelledby="lTitle">
+    <form id="loginForm">
+      <h2 id="lTitle">Zaloguj się</h2>
+      <fieldset class="who">
+        <legend>Kto?</legend>
+        <div class="whoBtns"></div>
+      </fieldset>
+      <label>Hasło
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <p id="lError" class="error" role="alert"></p>
+      <button class="primary">Zaloguj</button>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,224 @@
+import { PEOPLE, key, parse, addDays, mondayOf, holidays, eventsOn, weekDriver, driverOn } from './logic.js';
+import { DATA_REPO, decrypt } from './auth.js';
+
+const API = `https://api.github.com/repos/${DATA_REPO}/contents/data.json`;
+const SESSION_KEY = 'kalendarz-sesja';
+
+// chip: tekst w kratce kalendarza, {w} = osoba.
+const TYPES = {
+  wolne:    { label: 'Dzień wolny',                      ask: 'Kto wziął wolne?',             chip: 'Wolne: {w}' },
+  l4:       { label: 'L4',                               ask: 'Kto był na L4?',               chip: 'L4: {w}' },
+  zaspal:   { label: 'Zaspał',                           ask: 'Kto zaspał?',                  chip: 'Zaspał: {w}' },
+  zamiana:  { label: 'Zamiana',                          ask: 'Kto jechał zamiast drugiego?', chip: 'Zamiana, jechał {w}' },
+  podwozka: { label: 'Jazda po drugiego (brak auta)',    ask: 'Kto pojechał po drugiego?',    chip: '{w} jechał po drugiego' },
+  mechanik: { label: 'Mechanik (oddanie / odbiór auta)', ask: 'Czyje auto?',                  chip: 'Mechanik: {w}' },
+};
+const WD = ['Pon', 'Wt', 'Śr', 'Czw', 'Pt'];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const status = t => { $('#status').textContent = t; };
+const pi = p => PEOPLE.indexOf(p); // klasa koloru osoby: p0 / p1
+const chipText = e => TYPES[e.type].chip.replace('{w}', e.who);
+const shortDate = k => parse(k).toLocaleDateString('pl', { day: 'numeric', month: 'numeric' });
+
+const toB64 = s => btoa(Array.from(new TextEncoder().encode(s), b => String.fromCharCode(b)).join(''));
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+
+// Sesja trwa do zamknięcia karty: { user, token } (token odszyfrowany hasłem).
+let session = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+const headers = () => ({ Accept: 'application/vnd.github+json', Authorization: `Bearer ${session.token}` });
+
+let state = null;
+let view = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let current = null; // klucz dnia otwartego w oknie
+let saving = false;
+
+async function load() {
+  const r = await fetch(`${API}?t=${Date.now()}`, { cache: 'no-store', headers: headers() });
+  if (!r.ok) throw new Error(r.status === 401 ? 'token wygasł lub jest zły (401), uruchom ponownie setup-token.mjs' : `GitHub ${r.status}`);
+  const j = await r.json();
+  return { data: JSON.parse(fromB64(j.content)), sha: j.sha };
+}
+
+// Zawsze pobiera świeże dane, nakłada zmianę i zapisuje; przy konflikcie (409) ponawia.
+async function save(mutate, message) {
+  if (saving) return false;
+  saving = true;
+  status('Zapisywanie…');
+  try {
+    for (let i = 0; i < 3; i++) {
+      const { data, sha } = await load();
+      mutate(data);
+      const r = await fetch(API, {
+        method: 'PUT',
+        headers: headers(),
+        body: JSON.stringify({ message: `${session.user}: ${message}`, sha, content: toB64(JSON.stringify(data, null, 1) + '\n') }),
+      });
+      if (r.ok) { state = data; render(); status(''); return true; }
+      if (r.status !== 409) throw new Error(r.status === 401 || r.status === 403 ? `brak uprawnień (${r.status}), sprawdź token` : `GitHub ${r.status}`);
+    }
+    throw new Error('ktoś zapisywał w tym samym momencie, spróbuj jeszcze raz');
+  } catch (e) {
+    status(`Nie zapisano: ${e.message}`);
+    return false;
+  } finally {
+    saving = false;
+  }
+}
+
+async function refresh() {
+  if (!session) return;
+  try {
+    state = (await load()).data;
+    render();
+    status('');
+  } catch (e) {
+    status(`Nie udało się wczytać danych: ${e.message}`);
+  }
+}
+
+function dayCell(d, month, todayKey) {
+  const k = key(d), hol = holidays(d.getFullYear())[k];
+  const drv = driverOn(state, d);
+  const cls = ['day', d.getMonth() !== month && 'out', hol && 'hol', k === todayKey && 'today'].filter(Boolean).join(' ');
+  const note = hol
+    ? `<span class="holname">${hol}</span>`
+    : drv !== weekDriver(state, d)
+      ? `<span class="drv p${pi(drv)}">${drv ? `Jedzie ${drv}` : 'Nikt nie jedzie'}</span>`
+      : '';
+  const chips = eventsOn(state, k).map(e =>
+    `<span class="chip t-${e.type}">${esc(chipText(e))}${e.note ? `<small>${esc(e.note)}</small>` : ''}</span>`).join('');
+  return `<button class="${cls}" data-k="${k}"${k === todayKey ? ' aria-current="date"' : ''}>
+    <span class="num"><span class="wd">${WD[d.getDay() - 1]} </span>${d.getDate()}</span>${note}${chips}</button>`;
+}
+
+function render() {
+  $('#title').textContent = view.toLocaleDateString('pl', { month: 'long', year: 'numeric' });
+  if (!state) return;
+  const m = view.getMonth(), last = new Date(view.getFullYear(), m + 1, 0), todayKey = key(new Date());
+  let mon = mondayOf(view);
+  if (view.getDay() === 0 || view.getDay() === 6) mon = addDays(mon, 7); // 1. w weekend: pomiń tydzień poprzedniego miesiąca
+  let html = '';
+  for (; mon <= last; mon = addDays(mon, 7)) {
+    const w = weekDriver(state, mon);
+    html += `<section class="week"><div class="lane p${pi(w)}"><small>jeździ</small>${w}</div>`;
+    for (let i = 0; i < 5; i++) html += dayCell(addDays(mon, i), m, todayKey);
+    html += '</section>';
+  }
+  $('#cal').innerHTML = html;
+}
+
+const whoButtons = name => PEOPLE.map(p =>
+  `<label><input type="radio" name="${name}" value="${p}" required><span class="p${pi(p)}">${p}</span></label>`).join('');
+
+// --- logowanie ---
+const loginDlg = $('#login'), loginForm = $('#loginForm'), L = loginForm.elements;
+loginForm.querySelector('.whoBtns').innerHTML = whoButtons('who');
+loginDlg.addEventListener('close', () => { if (!session) loginDlg.showModal(); }); // nie da się go zamknąć bez logowania
+
+loginForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = loginForm.querySelector('.primary');
+  btn.disabled = true;
+  $('#lError').textContent = '';
+  try {
+    const r = await fetch('auth.json', { cache: 'no-store' });
+    if (!r.ok) throw new Error('Brak pliku auth.json. Uruchom setup-token.mjs.');
+    const entry = (await r.json())[L.who.value];
+    const token = await decrypt(entry, L.password.value).catch(() => { throw new Error('Złe hasło.'); });
+    session = { user: L.who.value, token };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    loginDlg.close();
+    status('Wczytywanie…');
+    refresh();
+  } catch (err) {
+    $('#lError').textContent = err.message;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// --- okno dnia ---
+const dayDlg = $('#day'), addForm = $('#addForm'), F = addForm.elements;
+addForm.querySelector('.whoBtns').innerHTML = whoButtons('who');
+F.type.innerHTML = Object.entries(TYPES).map(([v, t]) => `<option value="${v}">${t.label}</option>`).join('');
+const updateAsk = () => { $('#fAsk').textContent = TYPES[F.type.value].ask; };
+
+function fillDay() {
+  const d = parse(current), hol = holidays(d.getFullYear())[current], drv = driverOn(state, d);
+  $('#dTitle').textContent = d.toLocaleDateString('pl', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('#dInfo').textContent = hol ? `Święto: ${hol}` : drv ? `Jedzie ${drv}` : 'Nikt nie jedzie';
+  $('#dInfo').className = `info p${hol ? '-hol' : pi(drv)}`;
+  const ev = eventsOn(state, current);
+  $('#dList').innerHTML = ev.length
+    ? ev.map(e => `<li><span class="chip t-${e.type}">${esc(chipText(e))}${e.note ? `<small>${esc(e.note)}</small>` : ''}${
+        e.from !== e.to ? `<small>${shortDate(e.from)} – ${shortDate(e.to)}</small>` : ''}</span><button class="del" data-id="${esc(e.id)}">Usuń</button></li>`).join('')
+    : '<li class="hint">Brak wpisów tego dnia.</li>';
+}
+
+$('#cal').addEventListener('click', e => {
+  const b = e.target.closest('.day');
+  if (!b || !state) return;
+  current = b.dataset.k;
+  addForm.reset();
+  F.from.value = F.to.value = current;
+  updateAsk();
+  fillDay();
+  dayDlg.showModal();
+});
+
+F.type.addEventListener('change', updateAsk);
+F.from.addEventListener('change', () => { if (F.to.value < F.from.value) F.to.value = F.from.value; });
+
+addForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const ev = {
+    id: Date.now().toString(36),
+    type: F.type.value,
+    who: F.who.value,
+    from: F.from.value,
+    to: F.to.value < F.from.value ? F.from.value : F.to.value,
+    note: F.note.value.trim(),
+  };
+  if (await save(d => { d.events.push(ev); }, `Dodano: ${chipText(ev)} (${ev.from}${ev.to !== ev.from ? ` – ${ev.to}` : ''})`)) dayDlg.close();
+});
+
+$('#dList').addEventListener('click', async e => {
+  const id = e.target.dataset.id;
+  const ev = id && state.events.find(x => x.id === id);
+  if (!ev || !confirm(`Usunąć wpis „${chipText(ev)}”?`)) return;
+  if (await save(d => { d.events = d.events.filter(x => x.id !== id); }, `Usunięto: ${chipText(ev)} (${ev.from})`)) fillDay();
+});
+
+// --- ustawienia ---
+const setDlg = $('#settings'), setForm = $('#setForm'), S = setForm.elements;
+setForm.querySelector('.whoBtns').innerHTML = whoButtons('driver');
+
+$('#openSettings').addEventListener('click', () => {
+  if (!state) return;
+  $('#sUser').textContent = `Zalogowany: ${session.user}`;
+  S.driver.value = weekDriver(state, new Date());
+  setDlg.showModal();
+});
+$('#sCancel').addEventListener('click', () => setDlg.close());
+$('#logout').addEventListener('click', () => { sessionStorage.removeItem(SESSION_KEY); location.reload(); });
+
+setForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const now = new Date(), monday = key(mondayOf(now)), driver = S.driver.value;
+  if (driver !== weekDriver(state, now) &&
+      !await save(d => { d.rotation = { monday, driver }; }, `Kolejność: od ${monday} jeździ ${driver}`)) return;
+  setDlg.close();
+});
+
+// --- nawigacja ---
+const go = n => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); render(); };
+$('#prev').addEventListener('click', () => go(-1));
+$('#next').addEventListener('click', () => go(1));
+$('#today').addEventListener('click', () => { view = new Date(new Date().getFullYear(), new Date().getMonth(), 1); render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); // zmiany drugiej osoby
+
+render();
+if (session) refresh();
+else { status(''); loginDlg.showModal(); }
