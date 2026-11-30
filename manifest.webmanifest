@@ -1,0 +1,11 @@
+{
+  "name": "Kalendarz jeżdżenia",
+  "short_name": "Jeżdżenie",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#f3f5f8",
+  "lang": "pl",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }]
+}

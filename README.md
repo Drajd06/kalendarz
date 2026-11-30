@@ -30,6 +30,8 @@ Wpisy (wolne, L4, zaspanie, zamiana, jazda po drugiego, mechanik) są zapisywane
    ```
 4. Po minucie wejdź na stronę i zaloguj się.
 
+Na telefonie: menu przeglądarki → **Dodaj do ekranu głównego**. Strona otwiera się wtedy jak aplikacja.
+
 Zmiana hasła wygląda tak samo: ponownie `node setup-token.mjs` (ten sam albo nowy token), potem commit i push `auth.json`.
 
 ## Bezpieczeństwo

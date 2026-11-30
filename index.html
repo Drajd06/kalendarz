@@ -2,8 +2,12 @@
 <html lang="pl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f3f5f8">
   <title>Kalendarz jeżdżenia</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap">
@@ -12,49 +16,54 @@
 </head>
 <body>
   <header>
-    <button id="prev" aria-label="Poprzedni miesiąc">‹</button>
     <h1 id="title" aria-live="polite"></h1>
-    <button id="next" aria-label="Następny miesiąc">›</button>
-    <button id="today">Dziś</button>
-    <button id="openSettings" aria-label="Ustawienia">⚙</button>
+    <nav class="nav" aria-label="Miesiące">
+      <button id="prev" aria-label="Poprzedni miesiąc">‹</button>
+      <button id="today">Dziś</button>
+      <button id="next" aria-label="Następny miesiąc">›</button>
+      <button id="openSettings" aria-label="Ustawienia">⚙</button>
+    </nav>
   </header>
   <p id="status" role="status">Wczytywanie…</p>
+  <button id="todayCard" class="todaycard" hidden></button>
 
   <div class="wdays" aria-hidden="true"><span></span><span>Pon</span><span>Wt</span><span>Śr</span><span>Czw</span><span>Pt</span></div>
   <main id="cal"></main>
 
   <dialog id="day" aria-labelledby="dTitle">
-    <h2 id="dTitle"></h2>
-    <p id="dInfo" class="info"></p>
-    <ul id="dList" class="list"></ul>
+    <div class="sheet">
+      <form method="dialog" class="x"><button aria-label="Zamknij">×</button></form>
+      <h2 id="dTitle"></h2>
+      <p id="dInfo" class="info"></p>
+      <ul id="dList" class="list"></ul>
 
-    <form id="addForm">
-      <h3>Dodaj wpis</h3>
-      <label>Co się stało?
-        <select name="type"></select>
-      </label>
-      <fieldset class="who">
-        <legend id="fAsk"></legend>
-        <div class="whoBtns"></div>
-      </fieldset>
-      <div class="dates">
-        <label>Od <input type="date" name="from" required></label>
-        <label>Do <input type="date" name="to" required></label>
-      </div>
-      <label>Notatka (opcjonalnie)
-        <input name="note" maxlength="80" autocomplete="off">
-      </label>
-      <button class="primary">Dodaj wpis</button>
-    </form>
-
-    <form method="dialog" class="row"><button>Zamknij</button></form>
+      <form id="addForm">
+        <h3>Dodaj wpis</h3>
+        <fieldset class="pick">
+          <legend>Co się stało?</legend>
+          <div class="typeBtns"></div>
+        </fieldset>
+        <fieldset class="pick">
+          <legend id="fAsk"></legend>
+          <div class="whoBtns"></div>
+        </fieldset>
+        <div class="dates">
+          <label>Od <input type="date" name="from" required></label>
+          <label>Do <input type="date" name="to" required></label>
+        </div>
+        <label>Notatka (opcjonalnie)
+          <input name="note" maxlength="80" autocomplete="off">
+        </label>
+        <button class="primary">Dodaj wpis</button>
+      </form>
+    </div>
   </dialog>
 
   <dialog id="settings" aria-labelledby="sTitle">
-    <form id="setForm">
+    <form id="setForm" class="sheet">
       <h2 id="sTitle">Ustawienia</h2>
       <p class="user"><span id="sUser"></span> <button type="button" id="logout">Wyloguj</button></p>
-      <fieldset class="who">
+      <fieldset class="pick">
         <legend>W tym tygodniu jeździ</legend>
         <div class="whoBtns"></div>
       </fieldset>
@@ -66,9 +75,9 @@
   </dialog>
 
   <dialog id="login" aria-labelledby="lTitle">
-    <form id="loginForm">
+    <form id="loginForm" class="sheet">
       <h2 id="lTitle">Zaloguj się</h2>
-      <fieldset class="who">
+      <fieldset class="pick">
         <legend>Kto?</legend>
         <div class="whoBtns"></div>
       </fieldset>
