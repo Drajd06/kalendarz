@@ -147,7 +147,9 @@ select, input:not([type=radio]) {
 
 #addForm .primary, #loginForm .primary { width: 100%; min-height: 52px; margin-top: 16px; }
 .row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-.user { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 0; font-weight: 600; }
+.user { margin: 12px 0 0; font-weight: 600; }
+.account { display: flex; gap: 8px; margin-top: 8px; }
+.account button { flex: 1; }
 .error { margin: 10px 0 0; color: var(--red); font-weight: 600; }
 .error:empty { display: none; }
 
@@ -179,10 +181,10 @@ select, input:not([type=radio]) {
   .out { display: none; }
   .chip { flex: 1 1 auto; }
 
-  dialog:not(#login) {
+  dialog:not(.center) {
     width: 100%; max-width: none; max-height: 92dvh; margin: auto 0 0;
     border-radius: 16px 16px 0 0;
   }
-  dialog:not(#login) .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
-  #login { margin-top: 12vh; }
+  dialog:not(.center) .sheet { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  dialog.center { margin-top: 12vh; } /* okna z hasłem u góry, żeby klawiatura ich nie zasłoniła */
 }

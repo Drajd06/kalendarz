@@ -61,7 +61,11 @@
   <dialog id="settings" aria-labelledby="sTitle">
     <form id="setForm" class="sheet">
       <h2 id="sTitle">Ustawienia</h2>
-      <p class="user"><span id="sUser"></span> <button type="button" id="logout">Wyloguj</button></p>
+      <p class="user" id="sUser"></p>
+      <div class="account">
+        <button type="button" id="changePass">Zmień hasło</button>
+        <button type="button" id="logout">Wyloguj</button>
+      </div>
       <fieldset class="pick">
         <legend>W tym tygodniu jeździ</legend>
         <div class="whoBtns"></div>
@@ -73,7 +77,25 @@
     </form>
   </dialog>
 
-  <dialog id="login" aria-labelledby="lTitle">
+  <dialog id="passwd" class="center" aria-labelledby="pTitle">
+    <form id="passForm" class="sheet">
+      <h2 id="pTitle">Zmień hasło</h2>
+      <label>Nowe hasło
+        <input type="password" name="p1" required minlength="4" autocomplete="new-password">
+      </label>
+      <label>Powtórz nowe hasło
+        <input type="password" name="p2" required minlength="4" autocomplete="new-password">
+      </label>
+      <p class="hint">Co najmniej 4 znaki. Dłuższe hasło lepiej chroni dane.</p>
+      <p id="pError" class="error" role="alert"></p>
+      <div class="row">
+        <button type="button" id="pCancel">Anuluj</button>
+        <button class="primary">Zmień hasło</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="login" class="center" aria-labelledby="lTitle">
     <form id="loginForm" class="sheet">
       <h2 id="lTitle">Zaloguj się</h2>
       <label>Hasło

@@ -1,7 +1,10 @@
 import { PEOPLE, key, parse, addDays, mondayOf, holidays, eventsOn, weekDriver, driverOn } from './logic.js';
-import { DATA_REPO, decrypt } from './auth.js';
+import { DATA_REPO, AUTH_REPO, encrypt, decrypt } from './auth.js';
 
-const API = `https://api.github.com/repos/${DATA_REPO}/contents/data.json`;
+const contents = (repo, file) => `https://api.github.com/repos/${repo}/contents/${file}`;
+const DATA_API = contents(DATA_REPO, 'data.json');
+const AUTH_API = contents(AUTH_REPO, 'auth.json');
+const AUTH_RAW = `https://raw.githubusercontent.com/${AUTH_REPO}/main/auth.json`; // zapas przy limicie API bez tokenu
 const SESSION_KEY = 'kalendarz-sesja';
 
 // chip: tekst w kratce kalendarza, {w} = osoba. ph: podpowiedź w polu notatki.
@@ -37,31 +40,44 @@ let view = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 let current = null; // klucz dnia otwartego w oknie
 let saving = false;
 
-async function load() {
-  const r = await fetch(`${API}?t=${Date.now()}`, { cache: 'no-store', headers: headers() });
-  if (!r.ok) throw new Error(r.status === 401 ? 'token wygasł lub jest zły (401), uruchom ponownie setup-token.mjs' : `GitHub ${r.status}`);
+const httpError = status => Object.assign(new Error(
+  status === 401 ? 'token wygasł lub jest zły (401), uruchom ponownie setup-token.mjs'
+    : status === 403 || status === 404 ? `brak dostępu (${status}), sprawdź uprawnienia tokenu` : `GitHub ${status}`), { status });
+
+async function getFile(url, withToken = true) {
+  const r = await fetch(`${url}?t=${Date.now()}`, {
+    cache: 'no-store', headers: withToken ? headers() : { Accept: 'application/vnd.github+json' },
+  });
+  if (!r.ok) throw httpError(r.status);
   const j = await r.json();
   return { data: JSON.parse(fromB64(j.content)), sha: j.sha };
 }
 
-// Zawsze pobiera świeże dane, nakłada zmianę i zapisuje; przy konflikcie (409) ponawia.
+// Pobiera świeży plik, nakłada zmianę i zapisuje; przy konflikcie (409) ponawia. Zwraca dane i sha zapisu.
+async function update(url, mutate, message) {
+  for (let i = 0; i < 3; i++) {
+    const { data, sha } = await getFile(url);
+    await mutate(data);
+    const r = await fetch(url, {
+      method: 'PUT',
+      headers: headers(),
+      body: JSON.stringify({ message: `${session.user}: ${message}`, sha, content: toB64(JSON.stringify(data, null, 1) + '\n') }),
+    });
+    if (r.ok) return { data, sha: (await r.json()).content.sha };
+    if (r.status !== 409) throw httpError(r.status);
+  }
+  throw new Error('ktoś zapisywał w tym samym momencie, spróbuj jeszcze raz');
+}
+
 async function save(mutate, message) {
   if (saving) return false;
   saving = true;
   status('Zapisywanie…');
   try {
-    for (let i = 0; i < 3; i++) {
-      const { data, sha } = await load();
-      mutate(data);
-      const r = await fetch(API, {
-        method: 'PUT',
-        headers: headers(),
-        body: JSON.stringify({ message: `${session.user}: ${message}`, sha, content: toB64(JSON.stringify(data, null, 1) + '\n') }),
-      });
-      if (r.ok) { state = data; render(); status(''); return true; }
-      if (r.status !== 409) throw new Error(r.status === 401 || r.status === 403 ? `brak uprawnień (${r.status}), sprawdź token` : `GitHub ${r.status}`);
-    }
-    throw new Error('ktoś zapisywał w tym samym momencie, spróbuj jeszcze raz');
+    state = (await update(DATA_API, mutate, message)).data;
+    render();
+    status('');
+    return true;
   } catch (e) {
     status(`Nie zapisano: ${e.message}`);
     return false;
@@ -73,7 +89,7 @@ async function save(mutate, message) {
 async function refresh() {
   if (!session) return;
   try {
-    state = (await load()).data;
+    state = (await getFile(DATA_API)).data;
     render();
     status('');
   } catch (e) {
@@ -142,6 +158,17 @@ const whoButtons = name => PEOPLE.map(p =>
   `<label><input type="radio" name="${name}" value="${p}" required><span class="p${pi(p)}">${p}</span></label>`).join('');
 
 // --- logowanie ---
+// auth.json z API (zawsze aktualny); przy limicie zapytań bez tokenu kopia z raw (może być kilka minut starsza).
+async function fetchAuth() {
+  try {
+    return (await getFile(AUTH_API, false)).data;
+  } catch {
+    const r = await fetch(`${AUTH_RAW}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) throw new Error('Nie udało się pobrać danych logowania. Spróbuj za chwilę.');
+    return r.json();
+  }
+}
+
 const loginDlg = $('#login'), loginForm = $('#loginForm'), L = loginForm.elements;
 loginDlg.addEventListener('close', () => { if (!session) loginDlg.showModal(); }); // nie da się go zamknąć bez logowania
 
@@ -151,11 +178,9 @@ loginForm.addEventListener('submit', async e => {
   btn.disabled = true;
   $('#lError').textContent = '';
   try {
-    const r = await fetch('auth.json', { cache: 'no-store' });
-    if (!r.ok) throw new Error('Brak pliku auth.json. Uruchom setup-token.mjs.');
-    // Samo hasło: osoba to ta, której wpis da się nim odszyfrować (setup-token.mjs wymusza różne hasła).
-    const auth = await r.json();
-    session = await Promise.any(Object.entries(auth).map(async ([user, entry]) => ({ user, token: await decrypt(entry, L.password.value) })))
+    // Samo hasło: osoba to ta, której wpis da się nim odszyfrować (hasła muszą być różne).
+    const auth = await fetchAuth();
+    session =await Promise.any(Object.entries(auth).map(async ([user, entry]) => ({ user, token: await decrypt(entry, L.password.value) })))
       .catch(() => { throw new Error('Złe hasło.'); });
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
     loginDlg.close();
@@ -249,8 +274,63 @@ setForm.addEventListener('submit', async e => {
   setDlg.close();
 });
 
+// --- zmiana hasła: token zaszyfrowany nowym hasłem trafia do auth.json ---
+const passDlg = $('#passwd'), passForm = $('#passForm'), P = passForm.elements;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+$('#changePass').addEventListener('click', () => {
+  setDlg.close();
+  passForm.reset();
+  $('#pError').textContent = '';
+  passDlg.showModal();
+});
+$('#pCancel').addEventListener('click', () => passDlg.close());
+
+// Potwierdza zmianę: GitHub oddaje już zapisany plik (to samo sha) i nowe hasło otwiera w nim token.
+async function verifyPassword(password, sha) {
+  for (let i = 0; i < 10; i++) {
+    const f = await getFile(AUTH_API);
+    if (f.sha === sha) {
+      if (await decrypt(f.data[session.user], password) === session.token) return;
+      break;
+    }
+    await sleep(1000); // GitHub może przez chwilę oddawać poprzednią wersję
+  }
+  throw new Error('Nie udało się potwierdzić zmiany. Spróbuj zalogować się nowym hasłem.');
+}
+
+passForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const password = P.p1.value, btn = passForm.querySelector('.primary');
+  $('#pError').textContent = '';
+  if (password !== P.p2.value) { $('#pError').textContent = 'Hasła nie są takie same.'; return; }
+  if (saving) return;
+  saving = true;
+  btn.disabled = true;
+  btn.textContent = 'Zmieniam…';
+  try {
+    const { sha } = await update(AUTH_API, async auth => {
+      for (const [user, entry] of Object.entries(auth)) {
+        if (user !== session.user && await decrypt(entry, password).then(() => true, () => false)) throw new Error('Wybierz inne hasło.');
+      }
+      auth[session.user] = await encrypt(session.token, password);
+    }, 'zmiana hasła');
+    await verifyPassword(password, sha);
+    passDlg.close();
+    status('Hasło zmienione. Od teraz loguj się nowym hasłem.');
+  } catch (err) {
+    $('#pError').textContent = err.status === 403 || err.status === 404
+      ? `Nie zmieniono hasła: ${err.message}. Token musi mieć dostęp do repo ${AUTH_REPO}.`
+      : `Nie zmieniono hasła: ${err.message}`;
+  } finally {
+    saving = false;
+    btn.disabled = false;
+    btn.textContent = 'Zmień hasło';
+  }
+});
+
 // Dotknięcie tła zamyka okno (treść jest w .sheet, więc kliknięcie w samo <dialog> = tło).
-for (const dlg of [dayDlg, setDlg]) dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+for (const dlg of [dayDlg, setDlg, passDlg])dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 
 // --- nawigacja ---
 const go = n => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); render(); };

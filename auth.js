@@ -1,6 +1,7 @@
 // Token GitHub zaszyfrowany hasłem osoby (PBKDF2-SHA256 + AES-GCM, Web Crypto).
 // Działa w przeglądarce i w Node (setup-token.mjs, test.mjs).
 export const DATA_REPO = 'Drajd06/kalendarz-dane'; // prywatne repo z data.json
+export const AUTH_REPO = 'Drajd06/kalendarz-auth'; // publiczne repo z auth.json (zaszyfrowane tokeny)
 
 const ITERATIONS = 600000;
 const b64 = bytes => btoa(Array.from(new Uint8Array(bytes), b => String.fromCharCode(b)).join(''));
