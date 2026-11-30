@@ -15,10 +15,14 @@ if (!r.ok) {
   process.exit(1);
 }
 
-const auth = {};
+// Hasła muszą się różnić: logowanie rozpoznaje osobę po samym haśle.
+const auth = {}, used = new Set();
 for (const person of PEOPLE) {
   let password = '';
-  while (password.length < 4) password = await rl.question(`Hasło dla ${person} (min. 4 znaki): `);
+  while (password.length < 4 || used.has(password)) {
+    password = await rl.question(`Hasło dla ${person} (min. 4 znaki, inne niż pozostałych): `);
+  }
+  used.add(password);
   auth[person] = await encrypt(token, password);
 }
 rl.close();

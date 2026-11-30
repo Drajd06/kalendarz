@@ -133,7 +133,6 @@ const whoButtons = name => PEOPLE.map(p =>
 
 // --- logowanie ---
 const loginDlg = $('#login'), loginForm = $('#loginForm'), L = loginForm.elements;
-loginForm.querySelector('.whoBtns').innerHTML = whoButtons('who');
 loginDlg.addEventListener('close', () => { if (!session) loginDlg.showModal(); }); // nie da się go zamknąć bez logowania
 
 loginForm.addEventListener('submit', async e => {
@@ -144,9 +143,10 @@ loginForm.addEventListener('submit', async e => {
   try {
     const r = await fetch('auth.json', { cache: 'no-store' });
     if (!r.ok) throw new Error('Brak pliku auth.json. Uruchom setup-token.mjs.');
-    const entry = (await r.json())[L.who.value];
-    const token = await decrypt(entry, L.password.value).catch(() => { throw new Error('Złe hasło.'); });
-    session = { user: L.who.value, token };
+    // Samo hasło: osoba to ta, której wpis da się nim odszyfrować (setup-token.mjs wymusza różne hasła).
+    const auth = await r.json();
+    session = await Promise.any(Object.entries(auth).map(async ([user, entry]) => ({ user, token: await decrypt(entry, L.password.value) })))
+      .catch(() => { throw new Error('Złe hasło.'); });
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
     loginDlg.close();
     status('Wczytywanie…');

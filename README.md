@@ -21,7 +21,8 @@ Wpisy (wolne, L4, zaspanie, zamiana, jazda po drugiego, mechanik) są zapisywane
    ```
    node setup-token.mjs
    ```
-   Wklej token, potem wpisz hasło dla Mati i dla Pioter. Skrypt sprawdzi token i zapisze `auth.json`.
+   Wklej token, potem wpisz hasło dla Mati i dla Pioter (muszą być różne, bo strona rozpoznaje osobę po haśle).
+   Skrypt sprawdzi token i zapisze `auth.json`.
 3. Wyślij plik na GitHuba:
    ```
    git add auth.json
